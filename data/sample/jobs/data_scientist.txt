@@ -1,0 +1,19 @@
+Job Title: Data Scientist
+Company: TechNova Solutions
+
+We are looking for a Data Scientist to turn raw data into actionable insights.
+
+Responsibilities:
+- Analyse large datasets and build predictive models
+- Develop machine learning models for forecasting and classification
+- Clean and prepare data for analysis
+- Communicate findings with data visualisations
+
+Requirements:
+- Strong knowledge of Python and SQL
+- Experience with machine learning frameworks such as scikit-learn, TensorFlow or PyTorch
+- Proficiency in statistics, regression and classification
+- Hands-on experience with pandas, numpy and data visualisation tools (matplotlib, Tableau or Power BI)
+- Familiarity with cloud platforms such as AWS is a plus
+
+Nice to have: experience with NLP or deep learning.

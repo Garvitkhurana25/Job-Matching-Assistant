@@ -1,0 +1,12 @@
+Rahul Mehta — Backend Engineer
+
+Summary: Backend engineer with strong Python and API development skills.
+
+Experience:
+- Built REST APIs with Django and Flask
+- Designed schemas for PostgreSQL and MongoDB
+- Containerised services with Docker and used Redis for caching
+
+Skills: Python, Django, Flask, SQL, PostgreSQL, MongoDB, REST API, Docker, Git, Redis
+
+Education: B.Tech CSE

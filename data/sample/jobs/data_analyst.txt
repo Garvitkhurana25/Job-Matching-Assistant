@@ -1,0 +1,17 @@
+Job Title: Data Analyst
+Company: InsightCorp
+
+We are looking for a Data Analyst to support business decisions with data.
+
+Responsibilities:
+- Collect and clean business data
+- Build dashboards and reports
+- Perform statistical analysis
+- Present insights to stakeholders
+
+Requirements:
+- Proficiency in SQL and Excel
+- Experience with Python and pandas
+- Knowledge of data visualisation tools such as Tableau or Power BI
+- Understanding of basic statistics
+- Familiarity with regression analysis is a plus

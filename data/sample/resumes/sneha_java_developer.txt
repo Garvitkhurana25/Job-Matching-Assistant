@@ -1,0 +1,12 @@
+Sneha Iyer — Java Developer
+
+Summary: Java developer with experience in enterprise application development.
+
+Experience:
+- Developed microservices using Java and Spring Boot
+- Used Hibernate for ORM and MySQL as database
+- Set up CI/CD with Jenkins and Maven
+
+Skills: Java, Spring, Hibernate, SQL, MySQL, Maven, CI/CD, Jenkins, Git, Microservices
+
+Education: B.E. Computer Science

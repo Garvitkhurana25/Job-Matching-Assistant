@@ -1,0 +1,12 @@
+Ananya Das — DevOps Engineer
+
+Summary: DevOps engineer automating cloud infrastructure and deployments.
+
+Experience:
+- Managed Kubernetes clusters and Docker containers
+- Automated provisioning with Terraform and Ansible
+- Maintained CI/CD pipelines in Jenkins and GitHub Actions
+
+Skills: Docker, Kubernetes, Terraform, Ansible, Jenkins, CI/CD, Linux, Shell Scripting, AWS, Git
+
+Education: B.Tech CSE

@@ -1,0 +1,12 @@
+Amit Sharma — Data Scientist
+
+Summary: Data scientist with 4 years of experience building predictive models and delivering business insights.
+
+Experience:
+- Built churn prediction models using scikit-learn and XGBoost
+- Performed exploratory data analysis and feature engineering on large datasets
+- Created dashboards with Tableau and matplotlib
+
+Skills: Python, SQL, Machine Learning, Statistics, Regression, Classification, Pandas, NumPy, Data Visualization, Tableau
+
+Education: M.Sc. Data Science

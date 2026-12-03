@@ -1,0 +1,12 @@
+Vikram Singh — Frontend Developer
+
+Summary: Frontend developer focused on React and modern web technologies.
+
+Experience:
+- Built responsive interfaces with React and TypeScript
+- Implemented accessible UI components with HTML and CSS
+- Integrated frontend with REST APIs
+
+Skills: HTML, CSS, JavaScript, React, TypeScript, Git, REST API
+
+Education: B.Tech IT

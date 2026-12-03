@@ -1,0 +1,12 @@
+Simran Kaur — Database Administrator
+
+Summary: DBA managing large relational databases and performance tuning.
+
+Experience:
+- Administered MySQL and PostgreSQL databases
+- Optimised queries and indexes
+- Managed backups and replication with Redis caching
+
+Skills: SQL, MySQL, PostgreSQL, Redis, Linux, Shell Scripting
+
+Education: B.Sc. Computer Science

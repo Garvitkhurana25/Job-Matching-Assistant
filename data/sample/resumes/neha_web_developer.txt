@@ -1,0 +1,12 @@
+Neha Joshi — Web Developer
+
+Summary: Web developer creating responsive, user-friendly websites.
+
+Experience:
+- Developed company websites with HTML, CSS and JavaScript
+- Built interactive components with Vue.js and React
+- Connected frontends to backend REST APIs using Node.js
+
+Skills: HTML, CSS, JavaScript, React, Vue.js, Node.js, REST API, Git
+
+Education: B.Tech IT

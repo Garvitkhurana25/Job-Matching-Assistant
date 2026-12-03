@@ -1,0 +1,12 @@
+Priya Verma — Machine Learning Engineer
+
+Summary: ML engineer specialised in deep learning and model deployment.
+
+Experience:
+- Designed and trained deep neural networks using TensorFlow and PyTorch
+- Deployed models on AWS using Docker and Kubernetes
+- Built NLP pipelines for text classification and sentiment analysis
+
+Skills: Python, Machine Learning, Deep Learning, TensorFlow, PyTorch, NLP, Docker, Kubernetes, AWS
+
+Education: M.Tech Computer Science

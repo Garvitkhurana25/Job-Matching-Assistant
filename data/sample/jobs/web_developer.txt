@@ -1,0 +1,18 @@
+Job Title: Web Developer
+Company: BrightPixel
+
+We are looking for a Web Developer to create user-friendly websites.
+
+Responsibilities:
+- Build and maintain company websites
+- Develop front-end pages with HTML, CSS and JavaScript
+- Integrate with backend APIs
+- Ensure sites work on all devices
+
+Requirements:
+- Strong HTML, CSS and JavaScript skills
+- Experience with React or Vue.js
+- Knowledge of Node.js or backend basics
+- Understanding of responsive design
+
+Nice to have: experience with design tools such as Figma and Photoshop.

@@ -1,0 +1,313 @@
+================================================================================
+ FINAL EXPLANATION  --  Models, Tools and Settings
+ Job Description Matching Assistant        (English + Hinglish)
+================================================================================
+
+QUESTIONS THIS FILE ANSWERS
+  A. Which model(s) and tool(s) are used, from extracting keywords to matching?
+  B. What does each setting (keyword, semantic, skill, top-K, toggle) do?
+
+Is file me do sawaalon ke jawab hain:
+  A. Keywords nikalne se lekar matching tak kaunsa model aur kaunsa tool use hua?
+  B. Har setting (keyword, semantic, skill, top-K, toggle) kya karti hai?
+
+
+================================================================================
+PART 0.  SHORT ANSWER (read this first)
+================================================================================
+[EN]
+  * There is NO large language model (no ChatGPT / Claude / GPT / BERT) and NO
+    external API or API key in this project. Everything runs locally/offline.
+  * The only "model" is spaCy's pre-trained English pipeline `en_core_web_md`
+    (v3.8.0). It is used for tokenization, lemmatization, stop-word detection
+    and 300-dimensional word vectors.
+  * Keyword matching = TF-IDF + cosine similarity (scikit-learn).
+  * Meaning (semantic) matching = average of spaCy word vectors + cosine (NumPy).
+  * Skill extraction = a hand-made skill dictionary (skills.json) + regular
+    expressions. It is NOT machine learning.
+  * Final score = weighted sum of three parts: keyword, semantic, skill.
+
+[HI]
+  * Is project me koi bada AI/LLM model (ChatGPT, Claude, GPT, BERT) NAHI hai,
+    aur koi external API ya API key bhi nahi. Sab kuch aapke computer pe offline
+    chalta hai.
+  * Ek hi "model" hai: spaCy ka pre-trained English pipeline `en_core_web_md`
+    (v3.8.0). Isse words todna (tokenization), root word nikalna (lemmatization),
+    stop words pehchanna, aur 300-number ke word vectors milte hain.
+  * Keyword matching = TF-IDF + cosine similarity (scikit-learn library).
+  * Meaning (semantic) matching = spaCy word vectors ka average + cosine (NumPy).
+  * Skills nikalna = haath se banaya skills dictionary (skills.json) + regex.
+    Yeh machine learning nahi hai.
+  * Final score = teen cheezon ka weighted sum: keyword, semantic, skill.
+
+
+================================================================================
+PART 1.  COMPLETE TOOL / MODEL TABLE
+================================================================================
+
+ Step                   Tool / Model                      File
+ ---------------------  --------------------------------  ---------------------
+ Read files             pypdf (PDF), python-docx (DOCX),  src/input_loader.py
+                        plain Python (TXT)
+ Clean text             Python `re` (regular expressions) src/preprocess.py
+ Tokenize + lemmatize   spaCy  en_core_web_md  (v3.8.0)   src/preprocess.py
+ + stop words
+ Extract skills         skills.json dictionary + `re`     src/extract.py
+                        (NO ML model)
+ Keyword vectors        scikit-learn TfidfVectorizer      src/embed.py
+ Keyword similarity     scikit-learn cosine_similarity    src/embed.py
+ Semantic vectors       spaCy en_core_web_md word vectors src/embed.py
+                        (300-dim) averaged with NumPy
+ Semantic similarity    NumPy dot product / norms (cosine) src/embed.py
+ Combine into a score   Plain Python weighted sum         src/scorer.py
+ Rank + explain         Python sort, NumPy percentile     src/ranker.py
+ Experience years       Python `re`                       src/experience.py
+ Dashboard              Streamlit + pandas                app.py
+ Evaluation             Own metric functions              src/metrics.py
+ Tests                  pytest                            tests/
+
+[EN]
+Important detail: the spaCy pipeline `en_core_web_md` also contains a Named
+Entity Recognition (NER) component, and it is loaded, but this project does NOT
+use NER output to find skills. Skills come only from the dictionary. (NER is
+listed as a possible future improvement.)
+
+[HI]
+Dhyan dein: spaCy ke `en_core_web_md` me NER (Named Entity Recognition) bhi
+hota hai aur woh load bhi hota hai, par is project me skills nikalne ke liye NER
+use NAHI hota. Skills sirf dictionary se aati hain. NER future improvement hai.
+
+
+================================================================================
+PART 2.  STEP-BY-STEP: FROM RAW TEXT TO MATCH SCORE
+================================================================================
+
+STEP 1 - Read the document / Document padhna
+[EN] The JD or resume is read from .txt, .pdf (pypdf) or .docx (python-docx) into
+     plain text.
+[HI] JD ya resume file se plain text me badalta hai.
+
+STEP 2 - Clean the text / Text saaf karna                (Python `re`)
+[EN] Lowercase, remove URLs, replace punctuation with spaces, keep '+' and '#'
+     so "C++" and "C#" survive.
+[HI] Sab chhota (lowercase), URLs hatao, punctuation hatao, par + aur # rakho
+     taaki C++ aur C# na bigdein.
+
+STEP 3 - Tokenize, lemmatize, remove stop words          (spaCy en_core_web_md)
+[EN] Text is split into words; each word is reduced to its root ("developing"
+     -> "develop"); filler words ("the", "is") are dropped. This output feeds the
+     KEYWORD (TF-IDF) score.
+[HI] Text ko words me todta hai, har word ko root form me laata hai ("developing"
+     -> "develop"), aur "the", "is" jaise faltu words hata deta hai. Iska output
+     KEYWORD (TF-IDF) score me jaata hai.
+
+STEP 4 - Extract skills ("keywords" that matter)         (skills.json + regex)
+[EN] For every skill in skills.json (name + aliases, e.g. JavaScript = js,
+     ecmascript) a case-insensitive regex with custom word boundaries searches
+     the cleaned text. Result: a set like {Python, Docker, SQL}.
+     - Prevents false matches: "ml" is not found inside "html"; "c" is not found
+       inside "c#".
+     - Required skills = skills found in the JD (user can edit them in the UI).
+     - Candidate skills = skills found in the resume.
+[HI] skills.json me har skill ka naam + aliases hain (jaise JavaScript = js).
+     Regex se text me inhe dhoondhte hain. Result ek set hota hai, jaise
+     {Python, Docker, SQL}. "ml" "html" ke andar match nahi hota. JD ki skills =
+     "required skills"; resume ki skills = "candidate skills". UI me required
+     skills ko aap edit bhi kar sakte ho.
+
+STEP 5a - KEYWORD similarity                  (scikit-learn TF-IDF + cosine)
+[EN] TfidfVectorizer (unigrams + bigrams) is fitted on the JD plus all resumes
+     being compared. Each document becomes a sparse vector. Cosine similarity
+     between JD vector and resume vector = keyword score (0 to 1).
+     Meaning: "how many of the same important words do they share?"
+[HI] JD + saare resumes pe TF-IDF lagta hai (single words aur 2-word phrases).
+     JD aur resume ke vectors ka cosine = keyword score (0 se 1).
+     Matlab: "kitne same important words dono me hain?"
+
+STEP 5b - SEMANTIC similarity            (spaCy word vectors + NumPy cosine)
+[EN] Every content word has a 300-number vector in en_core_web_md. A document's
+     vector is the average of its content-word vectors (stop words excluded).
+     Cosine between JD vector and resume vector = semantic score (0 to 1).
+     Meaning: "even if words differ, is the topic/meaning similar?"
+[HI] Har important word ka 300-number vector hota hai. Document ka vector = uske
+     words ke vectors ka average. JD aur resume ke vectors ka cosine = semantic
+     score. Matlab: "words alag hon tab bhi kya matlab/topic milta-julta hai?"
+
+STEP 5c - SKILL coverage                                  (set arithmetic)
+[EN] skill score = (required skills the candidate has) / (total required skills).
+     Example: JD needs 10 skills, resume has 8 of them -> 0.80.
+     Matched skills = intersection; Missing skills = required minus candidate.
+[HI] skill score = (candidate ke paas jitni required skills hain) / (total
+     required skills). Jaise 10 me se 8 -> 0.80. Matched = jo dono me hain;
+     Missing = jo job ko chahiye par candidate ke paas nahi.
+
+STEP 6 - Combine                                          (src/scorer.py)
+[EN] overall = w_keyword * keyword + w_semantic * semantic + w_skill * skill
+     Defaults: 0.3, 0.3, 0.4. Weights are automatically re-scaled to sum to 1.
+[HI] overall = w_keyword*keyword + w_semantic*semantic + w_skill*skill
+     Default weights 0.3, 0.3, 0.4. Weights apne aap re-scale ho kar total 1
+     ban jaate hain.
+
+STEP 7 - Rank and explain                                 (src/ranker.py)
+[EN] Sort by overall score, assign rank 1, 2, 3 ..., compute percentile, and
+     write an explanation (matched skills, missing skills, three scores).
+[HI] Overall score se sort karo, rank do, percentile nikalo, aur explanation
+     likho (matched skills, missing skills, teeno scores).
+
+(Extra) Experience years                                  (Python `re`)
+[EN] "5+ years of experience" is extracted from the JD and the resume and shown
+     as a badge. It does NOT change the score.
+[HI] JD aur resume se "5+ years experience" nikal ke badge dikhata hai. Isse
+     score nahi badalta.
+
+
+================================================================================
+PART 3.  WHAT EACH SETTING DOES  (sidebar "Settings" in the dashboard)
+================================================================================
+
+A. Semantic similarity (word vectors)  -- ON / OFF toggle
+-----------------------------------------------------------
+[EN]
+  ON : the semantic score (Step 5b) is calculated and included in the final
+       score with its weight.
+  OFF: semantic score is skipped. Its weight is redistributed to keyword and
+       skill so the total is still 1 (so scores stay on the same 0-100% scale).
+  Effect: OFF is faster (the first semantic run on 175 resumes takes ~30 s) and
+       purely word/skill based. ON understands related wording.
+[HI]
+  ON : semantic score nikalta hai aur final score me jodta hai.
+  OFF: semantic skip. Uska weight keyword aur skill me baant diya jaata hai taaki
+       total phir bhi 1 (100%) rahe.
+  Asar: OFF = tez (175 resumes pe pehli baar ~30 second lagte hain), sirf
+       words/skills pe based. ON = milte-julte matlab ko bhi samajhta hai.
+
+B. Results to show (3 - 20)  -- "Top-K"
+-----------------------------------------------------------
+[EN] How many best matches are displayed. It does NOT change any score, only how
+     many ranked cards/rows you see.
+[HI] Kitne best results dikhane hain. Isse kisi ka score nahi badalta, sirf list
+     ki lambai badalti hai.
+
+C. Score weights  (expand "Score weights")
+-----------------------------------------------------------
+[EN] Three sliders decide how much each component counts in the final score.
+     They are automatically normalized (so 0.3/0.3/0.4 and 3/3/4 behave the same).
+
+  1) Keyword (TF-IDF) weight
+       What it measures: exact shared important words/phrases between JD and
+                         resume (Step 5a).
+       Raise it when: the JD wording matters a lot, or resumes are written in the
+                      same vocabulary as the JD.
+       Weakness: misses synonyms ("car" vs "automobile").
+
+  2) Semantic weight
+       What it measures: similarity of overall meaning via word vectors (Step 5b).
+       Raise it when: candidates describe the same work in different words.
+       Weakness: fuzzy about exact tools; averages out word order.
+
+  3) Skill overlap weight
+       What it measures: share of the JD's required skills that the candidate has
+                         (Step 5c).
+       Raise it when: hard technical skills are the main hiring criterion.
+       Weakness: only knows skills present in skills.json; treats all required
+                 skills as equally important.
+
+[HI]
+  Teen sliders batate hain final score me kis cheez ko kitna importance milega.
+  Yeh apne aap normalize hote hain (0.3/0.3/0.4 aur 3/3/4 same kaam karte hain).
+
+  1) Keyword weight
+       Kya naapta hai: JD aur resume me kitne same important words/phrases hain.
+       Kab badhayein: jab JD ke exact words important hon.
+       Kamzori: synonyms miss karta hai ("car" vs "automobile").
+
+  2) Semantic weight
+       Kya naapta hai: word vectors se overall matlab kitna milta hai.
+       Kab badhayein: jab candidates same kaam alag words me likhte hon.
+       Kamzori: exact tools pe fuzzy; word order ignore karta hai.
+
+  3) Skill overlap weight
+       Kya naapta hai: JD ki required skills me se kitni candidate ke paas hain.
+       Kab badhayein: jab technical skills sabse important criterion hon.
+       Kamzori: sirf skills.json wali skills jaanta hai; sab skills ko barabar
+       maanta hai.
+
+D. Skills editor (not in the sidebar, but a key control)
+-----------------------------------------------------------
+[EN] After you pick a JD/resume the detected skills appear as chips and in an edit
+     box. You can add/remove skills; the edited list is what the matching uses.
+[HI] JD/resume chunne ke baad detected skills chips me dikhti hain aur edit box me
+     bhi. Aap add/remove kar sakte ho; matching edited list pe hi hoti hai.
+
+E. Colour legend
+-----------------------------------------------------------
+[EN] Green = 60% or more (strong), amber = 35-60% (partial), red = below 35%
+     (weak). Display only; no effect on scoring.
+[HI] Green = 60%+ (strong), orange = 35-60% (partial), red = 35% se kam (weak).
+     Sirf dikhane ke liye; scoring pe asar nahi.
+
+
+================================================================================
+PART 4.  WORKED EXAMPLE  (numbers from the app's own sample run)
+================================================================================
+Job: "Backend Python Engineer".  Top candidate: "Rahul Backend Engineer".
+  keyword  = 0.32
+  semantic = 0.85
+  skill    = 0.82     (9 of 11 required skills matched; missing: Microservices,
+                        MySQL)
+
+With default weights 0.3 / 0.3 / 0.4:
+  overall = 0.3*0.32 + 0.3*0.85 + 0.4*0.82
+          = 0.096 + 0.255 + 0.328 = 0.679  -> shown as 68%
+
+If you turn semantic OFF, its 0.3 weight is shared over the other two
+(0.3 : 0.4 -> 0.4286 and 0.5714):
+  overall = 0.4286*0.32 + 0.5714*0.82 = 0.137 + 0.469 = 0.606 -> about 61%
+
+[HI]
+Job "Backend Python Engineer", top candidate "Rahul Backend Engineer":
+  keyword 0.32, semantic 0.85, skill 0.82 (11 me se 9 skills matched).
+  Default weights se: 0.3*0.32 + 0.3*0.85 + 0.4*0.82 = 0.679 -> 68%.
+  Semantic OFF karne pe uska weight baaki do me baat jaata hai:
+  0.4286*0.32 + 0.5714*0.82 = 0.606 -> lagbhag 61%.
+Yeh dikhata hai ki setting badalne se score kaise badalta hai.
+
+
+================================================================================
+PART 5.  COMMON QUESTIONS
+================================================================================
+Q1. Is it using AI / ChatGPT?
+[EN] No LLM and no online service. It uses classical NLP (TF-IDF, word vectors,
+     dictionary matching) running on your computer.
+[HI] Nahi. Koi LLM ya online service nahi. Classic NLP (TF-IDF, word vectors,
+     dictionary matching) aapke computer pe chalta hai.
+
+Q2. Which single "model" is it?
+[EN] spaCy `en_core_web_md` v3.8.0 (300-dim vectors). TF-IDF is a statistical
+     technique fitted fresh on each comparison, not a pre-trained model.
+[HI] spaCy `en_core_web_md` v3.8.0 (300-dim vectors). TF-IDF pre-trained model
+     nahi hai; har comparison pe naye sire se fit hota hai.
+
+Q3. How are keywords extracted?
+[EN] Two ways: (a) important words via TF-IDF weighting for the keyword score;
+     (b) named skills via the skills.json dictionary + regex for the skill score.
+[HI] Do tarike: (a) TF-IDF se important words (keyword score ke liye);
+     (b) skills.json dictionary + regex se naam wali skills (skill score ke liye).
+
+Q4. Why is a skill not detected?
+[EN] It is probably not in skills.json (or spelled differently). Add it with its
+     aliases to data/processed/skills.json, or type it in the skills edit box.
+[HI] Shayad woh skills.json me nahi hai. Use aliases ke saath
+     data/processed/skills.json me add karo, ya UI ke skills edit box me type karo.
+
+Q5. Which setting should I change first?
+[EN] Start with defaults. If strong-looking candidates rank low, raise the weight
+     of the component where they score well; if the run is slow, turn semantic
+     OFF.
+[HI] Pehle defaults rakho. Agar achhe candidates neeche aa rahe hain to jis
+     component me woh strong hain uska weight badhao; agar slow hai to semantic
+     OFF karo.
+
+================================================================================
+END OF FILE
+================================================================================

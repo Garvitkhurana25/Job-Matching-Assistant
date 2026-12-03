@@ -1,0 +1,18 @@
+Job Title: Backend Engineer (Python)
+Company: CloudKit
+
+We are looking for a Backend Engineer to build scalable server-side systems.
+
+Responsibilities:
+- Design and build REST APIs
+- Work with relational and NoSQL databases
+- Write clean, maintainable Python code
+- Integrate third-party services
+
+Requirements:
+- Strong Python programming skills
+- Experience with Django or Flask
+- Solid knowledge of SQL, PostgreSQL or MySQL
+- Experience with REST APIs and microservices
+- Understanding of Docker and Git
+- Familiarity with Redis and message queues is a plus

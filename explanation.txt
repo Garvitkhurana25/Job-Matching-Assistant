@@ -1,0 +1,770 @@
+================================================================================
+ JOB DESCRIPTION MATCHING ASSISTANT
+ Complete Technical Explanation  --  English + Hinglish
+ (Written as if presenting to a PhD professor / viva examiner)
+================================================================================
+
+How to read this file / Is file ko kaise padhein
+-------------------------------------------------
+Every section has two parts:
+  [EN]  Formal English explanation (what you say to the professor).
+  [HI]  Hinglish explanation (Hindi in English letters) so you understand the
+        idea in simple words first, and can then explain it confidently.
+
+Har section me pehle [EN] hai (professor ko bolne ke liye) aur [HI] hai
+(khud samajhne ke liye, simple language me).
+
+CONTENTS
+  1.  Problem statement and motivation
+  2.  What the system does (two flows)
+  3.  Directory structure
+  4.  End-to-end pipeline (architecture)
+  5.  Stage 1  - Input ingestion              (src/input_loader.py)
+  6.  Stage 2  - Text preprocessing           (src/preprocess.py)
+  7.  Stage 3  - Skill extraction             (src/extract.py)
+  8.  Stage 4  - Vector representations       (src/embed.py)
+  9.  Stage 5  - Scoring (the hybrid model)   (src/scorer.py)
+  10. Stage 6  - Ranking and explanations     (src/ranker.py)
+  11. Experience extraction and skill gap     (src/experience.py)  [new feature]
+  12. Data models and configuration           (src/models.py, src/config.py)
+  13. The user interface                      (app.py)
+  14. Settings panel: what and why
+  15. Evaluation methodology and metrics      (src/metrics.py, scripts/)
+  16. Results obtained
+  17. Testing                                 (tests/)
+  18. Design decisions, assumptions, limitations
+  19. Future work
+  20. How to run
+  21. Likely viva questions with answers
+  22. One-paragraph summary
+
+
+================================================================================
+1. PROBLEM STATEMENT AND MOTIVATION
+================================================================================
+[EN]
+Recruiters receive tens to hundreds of resumes per vacancy. Manual screening is
+slow, inconsistent between reviewers, and hard to justify afterwards ("why was
+this candidate rejected?"). Job seekers face the mirror problem: they do not know
+which postings they are genuinely qualified for, or which skills they lack.
+Both problems reduce to one computational task: given two unstructured natural
+language documents (a job description and a resume), estimate how well they fit
+each other, and explain that estimate. This is a text-matching / information
+retrieval problem with an explainability requirement.
+
+[HI]
+Recruiter ke paas ek job ke liye 100-200 resumes aate hain. Sab ko haath se
+padhna slow hai, aur alag-alag log alag decision lete hain. Upar se "is bande ko
+reject kyun kiya?" ka jawab dena mushkil hota hai. Job seeker ki problem ulti
+hai: use pata nahi ki kaunsi job ke liye woh sach me fit hai aur kaunsi skills
+seekhni chahiye. Dono problems ka core ek hi hai: do text documents (JD aur
+resume) ko compare karo, ek score do, aur batao ki score kyun aaya.
+
+
+================================================================================
+2. WHAT THE SYSTEM DOES - TWO FLOWS
+================================================================================
+[EN]
+Flow A - Recruiter (Job -> Candidates): input one job description plus a pool of
+resumes; output a ranked shortlist with scores and reasons.
+Flow B - Job seeker (Candidate -> Jobs): input one resume plus a set of job
+descriptions; output ranked jobs, plus the skills the person should learn next.
+Both flows use the same scoring engine; only the direction of ranking differs.
+
+[HI]
+Flow A (Recruiter): ek JD do + bahut saare resumes do -> system best candidates
+ki ranked list deta hai, reasons ke saath.
+Flow B (Job seeker): ek resume do + bahut saari jobs do -> system best jobs ki
+list deta hai, aur batata hai ki aage kaunsi skills seekhni chahiye.
+Dono flows me engine same hai, bas ranking ki direction alag hai.
+
+
+================================================================================
+3. DIRECTORY STRUCTURE
+================================================================================
+Job-Matching-Assistant/
+|-- app.py                  Streamlit web UI (redesigned dashboard)
+|-- app_old.py              Backup of the original, simpler UI
+|-- requirements.txt        Python dependencies
+|-- conftest.py             pytest config (makes `src` importable)
+|-- README.md               Overview and quick start
+|-- explanation.txt         THIS FILE
+|-- PROJECT_EXPLANATION.txt, QUICK_REVISION_CHEATSHEET.txt   earlier notes
+|-- .streamlit/config.toml  UI theme + headless server setting
+|-- src/                    The NLP engine (one file per pipeline stage)
+|     config.py, models.py, input_loader.py, preprocess.py, extract.py,
+|     embed.py, scorer.py, ranker.py, experience.py, metrics.py
+|-- data/
+|     sample/jobs, sample/resumes   Small hand-made demo set (8 jobs, 12 resumes)
+|     real/resumes                  175 real resumes (Kaggle Resume Dataset subset,
+|                                   7 per category)
+|     raw/resume_dataset.csv        Original downloaded CSV
+|     processed/skills.json         Skill dictionary (canonical name -> aliases)
+|     processed/ground_truth.csv    Hand-made relevance labels (0/1/2)
+|-- scripts/
+|     evaluate.py          Evaluation on the hand-labelled sample set
+|     evaluate_real.py     Evaluation on real resumes (category proxy)
+|     download_real_data.py  Re-downloads / resizes the real-resume subset
+|-- tests/                  pytest suite (42 tests)
+|-- docs/                   PRD, Technical Design, Evaluation Plan, User Guide
+
+[HI]
+`src/` me asli NLP code hai, har file ek stage ki hai. `data/` me skills ka
+dictionary, sample aur real resumes, aur ground-truth labels hain. `scripts/`
+me evaluation scripts hain, `tests/` me automated tests, `docs/` me PRD aur
+design documents. `app.py` UI hai jo `src/` ko call karta hai - UI me koi NLP
+logic nahi hai, isliye engine alag se test ho sakta hai (separation of concerns).
+
+
+================================================================================
+4. END-TO-END PIPELINE (ARCHITECTURE)
+================================================================================
+
+  raw file/text
+       |
+       v
+  [1] Ingestion        .txt / .pdf / .docx  ->  plain string
+       |
+       v
+  [2] Preprocessing    lowercase, strip URLs/punctuation, tokenize,
+       |               lemmatize, remove stop words
+       v
+  [3] Skill extraction dictionary + word-boundary regex -> set of skills
+       |
+       v
+  [4] Representations  TF-IDF vectors (keyword)  +  averaged word vectors (semantic)
+       |
+       v
+  [5] Scoring          overall = w_k*keyword + w_s*semantic + w_sk*skill_coverage
+       |
+       v
+  [6] Ranking          sort, assign rank, percentile, build explanation
+       |
+       v
+  UI / evaluation scripts
+
+[EN]
+The architecture is a classic sequential NLP pipeline. Each stage is a pure,
+individually testable module with a narrow interface, which satisfies the
+project objective that every component be explainable and defensible.
+
+[HI]
+Pipeline ek assembly line ki tarah hai: raw text aata hai, saaf hota hai, skills
+nikalte hain, numbers (vectors) me convert hota hai, score banta hai, phir sort
+hota hai. Har stage alag file me hai, isliye kisi ek stage ko alag se test ya
+improve kar sakte hain.
+
+
+================================================================================
+5. STAGE 1 - INPUT INGESTION   (src/input_loader.py)
+================================================================================
+[EN]
+Reads job descriptions and resumes from disk or from Streamlit uploads. Supported
+formats: plain text (tries UTF-8, then falls back to Latin-1 so malformed files
+do not crash the app), PDF (via `pypdf`, concatenating text of all pages), and
+DOCX (via `python-docx`, concatenating paragraph text). Functions `load_jobs` and
+`load_resumes` turn a directory into `Job` / `Candidate` objects; `read_upload`
+handles in-memory uploaded files. Library imports for PDF/DOCX are lazy and give
+a clear install message if the package is missing.
+Limitation: scanned (image-only) PDFs contain no text layer, so they would need
+OCR, which is out of scope.
+
+[HI]
+Yeh stage files ko padh kar plain text me badalta hai. .txt me pehle UTF-8 try
+karta hai, fail ho to Latin-1 - taaki koi galat encoding wali file app ko crash
+na kare. PDF ke liye pypdf, DOCX ke liye python-docx use hota hai. Agar PDF
+scanned image hai to usme text hota hi nahi, uske liye OCR chahiye, jo hamare
+scope me nahi hai.
+
+
+================================================================================
+6. STAGE 2 - TEXT PREPROCESSING   (src/preprocess.py)
+================================================================================
+[EN]
+Raw text is noisy. Preprocessing normalizes it so that lexical variants map to
+the same token:
+  1. clean_text   - lowercase; remove URLs; replace punctuation with spaces;
+                    collapse whitespace. The characters '+' and '#' are
+                    deliberately preserved so "C++" and "C#" survive.
+  2. tokenize     - spaCy (`en_core_web_md`) tokenization, stop-word removal,
+                    and LEMMATIZATION (e.g. "developing", "developed" ->
+                    "develop"). If spaCy cannot be loaded, a regex tokenizer with
+                    a small built-in stop-word list is used (graceful degradation).
+  3. preprocess_joined - returns the tokens as one space-joined string, which is
+                    the format TF-IDF expects. It is memoized with `lru_cache`,
+                    so a resume is processed once however many jobs it is
+                    matched against.
+Why lemmatization rather than stemming: lemmas are real words and are more
+accurate; stemming can over-truncate ("university" and "universal").
+
+[HI]
+Resume me "Developed", "developing", "develops" - teeno ka matlab same hai, par
+computer ko alag-alag words lagte hain. Isliye lemmatization karte hain: teeno
+"develop" ban jaate hain. Stop words ("the", "is", "and") hata dete hain kyunki
+unse koi information nahi milti. Punctuation hata dete hain, par '+' aur '#'
+rakhte hain warna "C++" aur "C#" sirf "C" ban jaate. spaCy na chale to simple
+regex fallback hai, taaki app kabhi crash na ho. lru_cache ka matlab: ek hi
+resume ko baar-baar process nahi karte, result yaad rakhte hain - speed ke liye.
+
+
+================================================================================
+7. STAGE 3 - SKILL EXTRACTION   (src/extract.py + data/processed/skills.json)
+================================================================================
+[EN]
+Skills are the most discriminative, interpretable signal in hiring text, so the
+system extracts them explicitly. Method: dictionary-based matching.
+  - skills.json maps a canonical name to its aliases, e.g.
+        "JavaScript": ["javascript", "js", "ecmascript"].
+  - For each alias, a regex with custom boundaries is searched in the cleaned
+    text:  (?<![a-z0-9+#]) alias (?![a-z0-9+#])
+    Standard \b word boundaries fail for "C++"/"C#", so '+' and '#' are treated as
+    word characters. This prevents "ml" matching inside "html", or "c" matching
+    inside "c#".
+  - The first matching alias adds the canonical name to the result set.
+Output is a Python `set` of canonical skills, which makes the later overlap
+computation a simple set intersection.
+Strengths: high precision, deterministic, fully explainable.
+Weakness: recall is bounded by the dictionary; unseen skills and misspellings
+are missed (see Limitations / Future Work: fuzzy matching, NER).
+
+[HI]
+Resume me sabse important cheez skills hoti hain, isliye unhe alag se nikalte
+hain. skills.json me har skill ka ek "asli naam" hai aur uske aliases (jaise
+"JS" = "JavaScript"). Text me regex se in naamon ko dhoondhte hain. Normal word
+boundary "C++" ke liye kaam nahi karti, isliye custom boundary lagayi. Isse "ml"
+"html" ke andar match nahi hota. Nikli hui skills ek set me aati hain, to baad me
+"jo skills job ko chahiye aur candidate ke paas hain" nikalna sirf set
+intersection hai. Limitation: jo skill dictionary me nahi hai woh nahi milegi.
+
+
+================================================================================
+8. STAGE 4 - VECTOR REPRESENTATIONS   (src/embed.py)
+================================================================================
+[EN]
+To compare documents numerically, each is mapped into a vector space. Two
+complementary representations are used.
+
+(a) TF-IDF (lexical / keyword representation)
+    TfidfVectorizer with unigrams and bigrams (ngram_range=(1,2)).
+        tf-idf(t, d) = tf(t, d) * log( N / df(t) )   (scikit-learn applies
+        smoothing and L2 normalization)
+    Terms frequent in a document but rare across the collection get high weight,
+    so generic words are down-weighted and distinctive terms ("kubernetes",
+    "pandas") dominate. Bigrams capture phrases such as "machine learning". The
+    vectorizer is fitted on the job plus all resumes being compared.
+    Similarity: cosine similarity.
+        cos(a, b) = (a . b) / (||a|| ||b||)
+    Because rows are L2-normalized, this is the dot product. It is length-
+    invariant, so a long resume is not unfairly favoured.
+    Strength: exact term evidence. Weakness: vocabulary mismatch - "automobile"
+    vs "car" score zero.
+
+(b) Averaged word embeddings (semantic representation)
+    spaCy's `en_core_web_md` supplies 300-dimensional pre-trained word vectors.
+    A document vector is the MEAN of the vectors of its content words only
+    (stop words, punctuation and whitespace excluded). Excluding stop words is
+    essential: they would pull every document toward the same common-English
+    centroid and make all documents look similar. Similarity: cosine similarity
+    between the two document vectors.
+    Strength: captures relatedness without lexical overlap (distributional
+    hypothesis: words in similar contexts have similar meaning). Weakness:
+    averaging discards word order and can blur very different topics; it is also
+    a weaker model than contextual transformers.
+    Document vectors are memoized (`lru_cache`), so each is computed once.
+
+Why not Sentence-BERT / transformers? Constraint of the project: run on a
+standard laptop with no paid API and minimal installs (no torch). spaCy vectors
+are a deliberate cost/benefit trade-off; the code structure allows a drop-in
+replacement.
+
+[HI]
+Computer text nahi samajhta, numbers samajhta hai. Isliye har document ko vector
+(numbers ki list) me badalte hain. Do tarike use kiye:
+
+1) TF-IDF: yeh dekhta hai ki kaunse words document me zyada aate hain par poori
+   collection me kam. "the", "work" jaise common words ka weight kam, "pandas",
+   "kubernetes" jaise khaas words ka weight zyada. Bigrams ("machine learning")
+   bhi lete hain. Do vectors ke beech ka angle (cosine similarity) similarity
+   batata hai; cosine length se independent hai, isliye lamba resume unfair
+   advantage nahi leta. Problem: "car" aur "automobile" ko alag maanta hai.
+
+2) Word embeddings (spaCy): har word ek 300-number ka vector hai jahan milte-
+   julte matlab wale words paas hote hain. Document ka vector = uske important
+   words ke vectors ka average. Isse "API development" aur "built REST services"
+   paas dikhte hain bhale hi words alag hon. Stop words average me nahi lete,
+   warna sab documents ek jaise lagte. Limitation: average lene se word order
+   kho jaata hai.
+
+Transformers (BERT) se behtar hota, par woh heavy hain aur torch chahiye - hamara
+constraint tha ki normal laptop pe chale, isliye spaCy vectors chune.
+
+
+================================================================================
+9. STAGE 5 - SCORING: THE HYBRID MODEL   (src/scorer.py)
+================================================================================
+[EN]
+Three explainable component scores, each in [0, 1]:
+
+  keyword  K = cosine similarity of TF-IDF vectors (job vs resume)
+  semantic S = cosine similarity of averaged word vectors
+  skill    C = |required_skills INTERSECT candidate_skills| / |required_skills|
+               (skill coverage; 0 if the job lists no required skills)
+
+Final score:
+        overall = w_k * K  +  w_s * S  +  w_c * C
+Default weights (config.DEFAULT_WEIGHTS): w_k = 0.3, w_s = 0.3, w_c = 0.4.
+Skill coverage has the highest weight because explicit required skills are the
+most direct hiring signal and the most interpretable.
+
+Weight renormalization: `renormalize` rescales the weights over the ACTIVE
+components so they always sum to 1. If the user disables semantic similarity
+(or the spaCy vectors are unavailable) its weight is redistributed to the other
+components, keeping the overall score on the same 0-1 scale.
+
+Procedure in `match_job(job, candidates, weights, top_k, use_semantic)`:
+  1. Extract skills for the job and each candidate if not already set (the UI
+     allows the user to edit the detected skill list, which then takes priority).
+  2. Build TF-IDF over [job] + [all resumes]; take cosine of row 0 vs row i.
+  3. Compute document vectors (if semantic enabled); cosine of job vs resume.
+  4. Compute skill coverage, matched skills (intersection) and missing skills
+     (set difference).
+  5. Combine, round to 4 decimals, return `MatchResult` objects ranked.
+
+Why a hybrid? Each signal has a complementary failure mode: TF-IDF misses
+synonyms; embeddings are fuzzy on exact tools; skill coverage ignores context.
+Combining them is a simple, transparent ensemble, closer to a linear model with
+hand-set weights than a black box.
+
+[HI]
+Score teen cheezon ka weighted average hai (har ek 0 se 1 ke beech):
+  keyword  = TF-IDF cosine (exact words kitne milte hain)
+  semantic = word-vector cosine (matlab kitna milta hai)
+  skill    = required skills me se kitni candidate ke paas hain
+             (jaise 10 me se 8 -> 0.8)
+  overall  = 0.3*keyword + 0.3*semantic + 0.4*skill
+
+Skill ko sabse zyada weight (0.4) diya kyunki hiring me "kya aata hai" sabse
+direct signal hai. Agar user semantic band kar de to uska weight baaki do me
+baant diya jaata hai (renormalize), taaki total phir bhi 1 rahe.
+
+Teeno kyun? Kyunki har ek ki kamzori doosre cover karta hai: TF-IDF synonyms
+miss karta hai, embeddings exact tools pe fuzzy hain, skill-coverage context
+nahi dekhta. Sab milke zyada reliable score dete hain, aur har number ko
+explain kar sakte hain - black box nahi hai.
+
+
+================================================================================
+10. STAGE 6 - RANKING AND EXPLANATIONS   (src/ranker.py)
+================================================================================
+[EN]
+- `rank`: sorts results by overall score (descending), assigns rank 1..n, and
+  attaches a human-readable explanation. Optionally truncates to top-K.
+- `build_explanation`: "Matched skills: ... Missing required skills: ... Scores -
+  keyword x, semantic y, skill z." Every score therefore carries its own
+  justification (project objective O3: explainability).
+- `percentile_rank`: for each score, the percentage of other scores that it
+  strictly exceeds (0-100). It lets a user see relative standing within the
+  pool, which is more intuitive than raw cosine values (which are rarely near 1).
+  Ties receive the same percentile.
+
+[HI]
+Ranking = score ke hisaab se sort karke 1, 2, 3 rank dena. Har result ke saath
+ek line ki explanation judti hai: kaunsi skills match hui, kaunsi missing hain,
+aur teeno scores kya the. Percentile batata hai ki yeh candidate baaki
+candidates me se kitno se behtar hai (jaise percentile 89 matlab 89% se aage).
+Yeh raw score se zyada samajhne me aasan hai.
+
+
+================================================================================
+11. EXPERIENCE EXTRACTION AND SKILL GAP   (src/experience.py)  -- NEW FEATURE
+================================================================================
+[EN]
+Motivation: the PRD's job-seeker persona wants to know "what skills should I
+add", and recruiters care about seniority, which pure text similarity ignores.
+
+extract_years(text): regex finds "N years / yrs" (also "5+ years", "3-5 years",
+"3 to 5 years"). A candidate number is accepted only if experience-related words
+(experience, worked, engineer, developer, industry...) appear within a 60-
+character window, so "our company is 10 years old" is ignored. For ranges the
+LOWER bound is taken (the minimum demonstrated/required). For multiple matches
+the MAXIMUM is returned (total experience claim). Returns None if not found.
+
+experience_status(required, actual): 'meets', 'below' or 'unknown'.
+
+skill_gap(missing_sets): counts how often each skill is missing across the
+top-matching jobs and returns the most frequent -> "Skills to learn next".
+
+Design choice: the experience check is shown as an INFORMATIONAL BADGE and is
+NOT added to the overall score. Reason: regex-extracted years are noisy (a
+resume may describe overlapping jobs), so adding them could silently distort the
+validated evaluation metrics. Limitation: sample data contains no explicit year
+statements, so badges mainly appear on real or user-supplied text.
+
+[HI]
+Sirf text similarity seniority nahi dekhti - 1 saal wala aur 8 saal wala
+candidate same dikh sakte hain. Isliye resume aur JD se "5+ years experience"
+jaise phrases nikalte hain. Number tabhi lete hain jab aas-paas "experience",
+"developer" jaisa word ho, taaki "company 10 saal purani hai" jaisa sentence
+galat na pakda jaaye. Range ("3-5 years") me chhota number (3) lete hain. Result
+card pe badge dikhta hai: "6 yrs found - 5 yrs required" (green) ya "2 yrs
+found - 5 yrs required" (orange).
+
+Skill gap: job seeker ki top jobs me jo skills sabse zyada baar missing hain
+(jaise Docker - 4 jobs), unki list dikhate hain: "pehle yeh seekho".
+
+Experience ko final score me nahi joda kyunki regex se nikla hua number
+perfectly reliable nahi hota; score me jodne se validated evaluation numbers
+bigad sakte the. Isliye sirf badge hai.
+
+
+================================================================================
+12. DATA MODELS AND CONFIGURATION   (src/models.py, src/config.py)
+================================================================================
+[EN]
+Dataclasses:
+  Job(id, title, description, required_skills:set)
+  Candidate(id, name, resume_text, skills:set)
+  MatchResult(candidate_id, job_id, overall, keyword, semantic, skill,
+              matched_skills, missing_skills, rank, explanation)
+config.py centralizes file paths, DEFAULT_WEIGHTS (0.3/0.3/0.4), TOP_K = 10 and
+the spaCy model name. Centralizing constants avoids "magic numbers" and makes
+experiments reproducible.
+
+[HI]
+Job, Candidate aur MatchResult teen simple data containers hain, taaki poore code
+me ek hi structure pass ho. config.py me saare paths aur default numbers ek jagah
+hain; kuch badalna ho to ek hi file edit karni padti hai.
+
+
+================================================================================
+13. THE USER INTERFACE   (app.py, Streamlit)
+================================================================================
+[EN]
+Framework: Streamlit - a Python-only web UI library, chosen for rapid
+prototyping. The UI contains NO NLP logic; it calls `match_job` and the helper
+modules.
+
+Layout:
+  - Hero banner: title and the technique badges.
+  - Sidebar "Settings" (see Section 14).
+  - Two tabs: "Recruiter: Job -> Candidates" and "Job seeker: Candidate -> Jobs".
+  - Each tab: Step 1 (input document, with sample / paste / upload), Step 2
+    (pool of resumes or jobs, with a live count tile), Step 3 (detected skill
+    chips plus an editable skill box - human-in-the-loop correction).
+  - Results: summary tiles (top match, best score, average), then a "Ranked
+    results" tab with one card per result (rank medal, overall score coloured
+    green >=60%, amber 35-60%, red <35%, three component bars, matched skills
+    in green, missing skills in red, experience badge, explanation text), and a
+    "Table / export" tab with a progress-bar table and a CSV download.
+  - Job-seeker tab additionally shows "Skills to learn next".
+Technical notes: results are stored in `st.session_state`, so moving a slider or
+switching tabs does not erase them (Streamlit reruns the script on every
+interaction). All user-derived text is HTML-escaped before being injected into
+the custom HTML cards, to prevent markup injection from uploaded files. The CSS
+uses semi-transparent colours so it works in light and dark themes.
+
+[HI]
+UI Streamlit me bani hai - Python me hi web page ban jaata hai. UI me NLP nahi
+hai, woh bas src/ ke functions bulata hai.
+
+Page ka flow: upar banner, left me Settings sidebar, beech me do tabs
+(Recruiter / Job seeker). Har tab me teen steps: (1) JD ya resume do, (2) pool
+chuno, (3) detected skills dekho aur zarurat ho to edit karo. Phir "Match" dabao
+to ranked cards aate hain: rank, score (green/orange/red), teen progress bars,
+matched skills (green), missing skills (red), explanation. "Table / export" tab
+me CSV download milta hai.
+
+Technical baat: Streamlit har click pe poora script dobara chalata hai, isliye
+results ko session_state me save karte hain warna slider hilate hi results ud
+jaate. Uploaded text ko HTML-escape karte hain taaki koi resume me <script> likh
+ke UI ko kharab na kar sake.
+
+
+================================================================================
+14. SETTINGS PANEL: WHAT AND WHY
+================================================================================
+[EN]
+  1. Semantic similarity toggle - includes/excludes the embedding component.
+     Off = faster (first semantic run on 175 resumes takes ~30 s) and purely
+     lexical/skill-based.
+  2. Results to show (top-K, 3-20) - size of the shortlist.
+  3. Score weights - sliders for w_keyword, w_semantic, w_skill; renormalized to
+     sum to 1. They let the user perform sensitivity analysis and tune the model
+     to a domain (e.g. raise skill weight for strict technical roles).
+  4. Colour legend - green >= 60%, amber 35-60%, red < 35%.
+Importance: the system is a configurable decision-SUPPORT tool, not a fixed
+oracle; exposing the weights also demonstrates the transparency of the model.
+
+[HI]
+Settings ka matlab: model ko apni zarurat ke hisaab se tune karna. Semantic
+toggle = speed vs. accuracy ka trade-off. Top-K = kitne results chahiye. Weights
+= kis cheez ko zyada importance deni hai (jaise strict technical job me skill
+weight badha do). Isse professor ko dikha sakte ho ki model black box nahi hai,
+aur weights badal ke "sensitivity analysis" bhi kar sakte ho.
+
+
+================================================================================
+15. EVALUATION METHODOLOGY AND METRICS   (src/metrics.py, scripts/)
+================================================================================
+[EN]
+Ground truth: data/processed/ground_truth.csv - for every (job, resume) pair a
+label: 0 = not relevant, 1 = partially relevant, 2 = strongly relevant.
+Binary relevance for precision/recall: label >= 1.
+
+Metrics (computed on the ranked list for each job, then averaged):
+  - Precision@k  = (# relevant in top k) / k.
+        "Of the k I showed, how many were right?"
+  - Recall@k     = (# relevant in top k) / (total relevant).
+        "Of all the right ones, how many did I find?"
+  - NDCG@k       = DCG / IDCG, with DCG = sum( (2^rel_i - 1) / log2(i + 1) ).
+        Rewards putting highly relevant items HIGHER in the list; uses the graded
+        labels 0/1/2. NDCG = 1 means a perfect ordering.
+  - MRR          = 1 / (rank of first relevant item).
+        "How soon does the user see something good?"
+  - Shortlist F1 = F1 of shortlisting the top half of the pool.
+  - Top-1 accuracy = fraction of jobs whose rank-1 result is relevant.
+
+Scripts:
+  evaluate.py       - hand-labelled sample set (8 jobs x 12 resumes).
+  evaluate_real.py  - 175 real resumes using a CATEGORY PROXY: a resume is
+                      treated as relevant to a job if its category (e.g.
+                      "Data Science") matches the job's. This is a robustness
+                      check, NOT a gold standard, because real relevance would
+                      need human labels.
+
+[HI]
+Hum model ko "andaaze" se nahi, numbers se judge karte hain. Pehle humne haath se
+label kiya ki kaunsa resume kaunsi job ke liye 0 (nahi), 1 (thoda), 2 (bilkul
+sahi) hai. Phir metrics:
+  Precision@k: jo k dikhaye unme kitne sahi the.
+  Recall@k: jitne sahi the unme se kitne mile.
+  NDCG: sahi candidates upar aaye ya neeche - upar aane pe zyada marks.
+  MRR: pehla sahi result kitne number pe aaya (1 = sabse upar).
+  Top-1 accuracy: kitni jobs me rank-1 candidate sahi tha.
+Real resumes pe "category proxy" use kiya (Data Science resume = Data Science job
+ke liye relevant). Yeh sirf approximation hai, asli human labels nahi, isliye
+isko headline result nahi, robustness check maante hain.
+
+
+================================================================================
+16. RESULTS OBTAINED
+================================================================================
+[EN]  (k = 5; reproduced when I ran the project)
+  Hand-labelled sample set:  Precision@5 0.85,  Recall@5 0.93,  NDCG@5 0.998,
+                             shortlist-F1 0.89,  top-1 accuracy 8/8 (100%).
+  Real resumes (category proxy), as recorded in the README:
+                             Precision@5 0.60,  NDCG@5 0.85,  MRR 0.76,
+                             top-1 accuracy 5/8.
+  Tests: 42 passed (36 original + 6 for the experience module).
+
+Interpretation: on clean, small, synthetic data the system performs almost
+perfectly; on noisy real-world resumes performance is lower, which is expected
+(only 7 resumes per category, many categories overlap in skills, and the proxy
+labels are crude). The drop is a realistic, honest finding and motivates the
+future-work items.
+
+[HI]
+Sample data pe result bahut accha hai (Precision@5 = 0.85, NDCG = 0.998, har
+job ka top-1 sahi). Real resumes pe numbers kam hain (Precision@5 = 0.60) -
+kyunki real data messy hai, categories ek-doosre se overlap karti hain, aur proxy
+label khud approximate hai. Yeh drop normal hai aur isse hum honestly limitation
+bata sakte hain - professor ko yeh pasand aata hai ki aap results ko inflate nahi
+kar rahe.
+
+
+================================================================================
+17. TESTING   (tests/)
+================================================================================
+[EN]
+pytest suite (42 tests) covering: preprocessing (cleaning, URL removal, C++/C#
+preserved, stop-word removal, case-insensitivity), skill extraction (word
+boundaries, aliases, case, no false positives such as 'ml' in 'html'), scorer
+(coverage, weight combination, ranking order), ranker (percentiles,
+explanations), the full pipeline on sample data, and experience extraction. The
+UI was also smoke-tested with Streamlit's AppTest harness (both flows executed
+without exceptions) and visually checked in a browser. Because each pipeline
+stage is a pure function, unit tests are cheap and deterministic.
+
+[HI]
+42 automated tests hain jo har stage ko check karte hain (jaise "C++ cleaning
+me bacha ya nahi", "skills sahi nikli ya nahi", "ranking sahi order me hai ya
+nahi"). Code badalne ke baad `pytest tests/ -q` chalao - sab pass hone chahiye.
+UI ko bhi Streamlit ke AppTest se chala ke dekha, koi error nahi aaya.
+
+
+================================================================================
+18. DESIGN DECISIONS, ASSUMPTIONS, LIMITATIONS
+================================================================================
+[EN]
+Decisions
+  - Hybrid lexical + semantic + symbolic (skill) scoring for complementary
+    strengths and explainability.
+  - Dictionary skill extraction for precision and determinism.
+  - Offline, no paid API: privacy-preserving (resumes never leave the machine)
+    and reproducible.
+  - Graceful degradation: no spaCy model -> regex tokenizer, semantic = 0 with
+    weight redistributed.
+Assumptions
+  - English-language documents only.
+  - Weights (0.3/0.3/0.4) are hand-chosen defaults, not learned.
+Limitations
+  - Skill recall limited by dictionary; no fuzzy matching.
+  - Averaged word vectors ignore word order and context (no transformers).
+  - No learned model: weights are not optimised against labels.
+  - Skill coverage treats all required skills as equally important and does not
+    distinguish "required" from "nice to have".
+  - Experience extraction is regex-based and approximate.
+  - Resume ranking can reflect biases in text (names, institutions); there is no
+    fairness audit yet. The tool should SUPPORT, not replace, human decisions.
+  - Evaluation set is small; real-data evaluation uses a proxy.
+
+[HI]
+Hamne simple, explainable, offline approach chuni: privacy bhi rehti hai (resume
+kahin upload nahi hota) aur results reproducible hain. Limitations honestly
+batani chahiye: dictionary me nahi hui skill miss hogi, word-vector average
+context nahi samajhta, weights haath se chune hain (learn nahi kiye), saari
+required skills ko barabar importance milti hai, aur bias ka audit abhi nahi
+hua. Isliye tool "madad" ke liye hai, final hiring decision insaan ka hi hona
+chahiye.
+
+
+================================================================================
+19. FUTURE WORK
+================================================================================
+[EN]
+  1. Pair-comparison view with evidence snippets (where in the resume each skill
+     was found).
+  2. Sentence-Transformers / transformer embeddings for stronger semantics.
+  3. Learn the weights with logistic regression or learning-to-rank (e.g.
+     LambdaMART) from labelled data.
+  4. Fuzzy skill matching, spaCy NER, and automatic discovery of new skills.
+  5. Distinguish required vs preferred skills; weight skills by importance.
+  6. Fairness: anonymize names/gender/college, compare ranking with and without.
+  7. REST API (FastAPI) for integration; larger human-labelled benchmark.
+  8. Multilingual support.
+
+[HI]
+Aage kya ho sakta hai: (1) resume me evidence dikhana ki skill kahan mili,
+(2) BERT jaise models, (3) weights ko data se seekhna (machine learning se), (4)
+typo-tolerant skill matching, (5) "must have" aur "nice to have" skills alag
+karna, (6) bias check - naam hata ke ranking compare karna, (7) API banana, (8)
+Hindi/aur languages. Yeh sab ek research-style extension ban sakte hain.
+
+
+================================================================================
+20. HOW TO RUN
+================================================================================
+  cd Job-Matching-Assistant
+  venv\Scripts\activate                 (Windows)   |  source venv/bin/activate
+  pip install -r requirements.txt
+  python -m spacy download en_core_web_md
+
+  streamlit run app.py                  -> http://localhost:8501
+  pytest tests/ -q                      -> 42 tests
+  python scripts/evaluate.py            -> sample-set metrics
+  python scripts/evaluate_real.py       -> real-resume metrics
+
+[HI]
+Pehle virtual environment activate karo, requirements install karo, spaCy model
+download karo. Phir `streamlit run app.py` se app chalti hai browser me.
+Tests aur evaluation ke commands upar likhe hain.
+
+
+================================================================================
+21. LIKELY VIVA QUESTIONS WITH ANSWERS
+================================================================================
+Q1. Why cosine similarity and not Euclidean distance?
+[EN] Cosine depends only on direction, not magnitude, so document length does
+     not bias the score; for sparse high-dimensional TF-IDF vectors it is the
+     standard choice.
+[HI] Cosine sirf angle dekhta hai, length nahi. Lamba resume aur chhota resume
+     fair compare hote hain.
+
+Q2. What does IDF do and why log?
+[EN] IDF = log(N/df) down-weights terms common across documents. The log damps
+     the effect so that very rare terms do not dominate linearly.
+[HI] Jo word har document me hai uska weight kam, jo kam documents me hai uska
+     zyada. Log isliye ki weight bahut zyada na badh jaaye.
+
+Q3. Why is the skill weight the largest?
+[EN] Required skills are explicit, discriminative and interpretable; they are the
+     most direct hiring evidence. Weights are tunable and the user can change them.
+[HI] Skills hiring ka sabse direct signal hain aur explain karna aasan hai. Aur
+     user weights badal bhi sakta hai.
+
+Q4. Why remove stop words before averaging word vectors?
+[EN] Otherwise all documents share a large common component and become
+     artificially similar, compressing the score range.
+[HI] Warna har document me "the, is, and" ke vectors aa jaate aur sab ek jaise
+     lagte.
+
+Q5. How do you know the model works?
+[EN] Hand-labelled ground truth plus Precision/Recall/NDCG/MRR; additionally a
+     robustness test on real resumes with the honest caveat that its labels are a
+     proxy.
+[HI] Haath se label kiye data pe metrics nikale, aur real data pe bhi check kiya,
+     par proxy hone ka limitation bataya.
+
+Q6. What are the biggest weaknesses?
+[EN] Dictionary-bound skill recall, non-contextual embeddings, hand-set weights,
+     no fairness audit, small evaluation set.
+[HI] Dictionary pe dependence, context ki kami, haath se chune weights, bias
+     audit nahi, aur chhota test data.
+
+Q7. Why not use an LLM or BERT?
+[EN] Constraint: offline, free, runs on a student laptop, fully explainable. A
+     transformer is listed as an upgrade path; the architecture makes it a drop-in
+     replacement for the embedding stage.
+[HI] Project ka constraint tha: offline, free, laptop pe chale, explainable ho.
+     BERT future work hai aur code me bas embedding stage badalni padegi.
+
+Q8. Why is experience not part of the score?
+[EN] Regex-extracted years are noisy; adding them could degrade the validated
+     metrics without evidence of benefit. It is shown as a flag until it can be
+     evaluated properly.
+[HI] Years regex se nikalte hain jo perfect nahi, isliye score bigadne ka risk
+     tha; abhi sirf badge hai.
+
+Q9. How is explainability achieved?
+[EN] Every score is a transparent linear combination of three interpretable
+     parts, and each result lists matched skills, missing skills and component
+     scores; the user can also edit extracted skills and weights.
+[HI] Score teen simple parts ka sum hai, aur har result me matched/missing skills
+     aur component scores dikhte hain - kuch bhi hidden nahi.
+
+Q10. Could this system be unfair?
+[EN] Possibly: text may encode proxies for gender, institution, etc. A bias audit
+     (anonymization and rank comparison) is proposed future work; the tool is
+     decision support, not an automatic decision-maker.
+[HI] Ho sakta hai. Isliye final decision insaan ka rahe, aur bias check future
+     work me hai.
+
+
+================================================================================
+22. ONE-PARAGRAPH SUMMARY
+================================================================================
+[EN]
+The Job Description Matching Assistant is an offline NLP system that converts
+unstructured job postings and resumes into cleaned token sequences and canonical
+skill sets, represents them with TF-IDF and averaged word-embedding vectors, and
+computes an explainable hybrid score as a weighted sum of keyword similarity,
+semantic similarity and skill coverage. It serves recruiters (rank candidates)
+and job seekers (rank jobs, see skills to learn), exposes tunable weights and
+editable skills in a Streamlit dashboard, and is validated with Precision@k,
+Recall@k, NDCG and MRR on a hand-labelled set (Precision@5 0.85, NDCG@5 0.998,
+top-1 8/8) and a real-resume proxy set (Precision@5 0.60). Its limitations -
+dictionary-bound skills, non-contextual embeddings, hand-set weights and no
+fairness audit - define a clear roadmap for future research.
+
+[HI]
+Short me: yeh ek offline NLP system hai jo JD aur resume ko saaf karke skills
+nikalta hai, TF-IDF aur word-vectors se unhe numbers me badalta hai, aur teen
+cheezon (keyword, meaning, skills) ke weighted score se match batata hai - saath
+me reason bhi. Recruiter ke liye candidates rank karta hai, job seeker ke liye
+jobs rank karta hai aur seekhne wali skills batata hai. Sample data pe result
+bahut accha hai, real data pe thoda kam, aur limitations honestly bataayi gayi
+hain taaki aage improve kiya ja sake.
+
+================================================================================
+END OF FILE
+================================================================================

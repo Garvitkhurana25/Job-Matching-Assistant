@@ -1,0 +1,18 @@
+Job Title: DevOps Engineer
+Company: InfraMax
+
+We are looking for a DevOps Engineer to automate and scale our infrastructure.
+
+Responsibilities:
+- Build and maintain CI/CD pipelines
+- Manage containerised applications with Docker and Kubernetes
+- Automate infrastructure provisioning with Terraform
+- Monitor and troubleshoot production systems
+
+Requirements:
+- Strong experience with Linux and shell scripting
+- Hands-on with Docker and Kubernetes
+- Experience with CI/CD tools such as Jenkins
+- Knowledge of AWS, Azure or GCP
+- Experience with Ansible or Terraform is a plus
+- Familiarity with Git is required

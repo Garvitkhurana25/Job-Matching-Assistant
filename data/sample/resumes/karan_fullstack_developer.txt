@@ -1,0 +1,12 @@
+Karan Malhotra — Full Stack Developer
+
+Summary: Full stack developer comfortable across the stack.
+
+Experience:
+- Built full stack apps with React, Node.js and Django
+- Wrote backend logic in Python and JavaScript
+- Managed databases with PostgreSQL and MongoDB
+
+Skills: Python, JavaScript, React, Node.js, Django, PostgreSQL, MongoDB, REST API, Git, Docker
+
+Education: B.Tech CSE

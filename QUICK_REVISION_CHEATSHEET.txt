@@ -1,0 +1,191 @@
+================================================================================
+  JOB DESCRIPTION MATCHING ASSISTANT — QUICK REVISION CHEAT SHEET
+  (Last-minute revision for the viva. Read this in 5 minutes.)
+================================================================================
+
+--------------------------------------------------------------------------------
+1. WHAT IT IS (one line to open with)
+--------------------------------------------------------------------------------
+NLP app that reads a job description + resumes, extracts skills, ranks
+candidates for a job (or jobs for a candidate) with explainable hybrid scores.
+
+  - Runs 100% locally. No API. No API keys. No internet needed.
+  - Stack: Python, spaCy, scikit-learn (TF-IDF), numpy, pandas, Streamlit UI.
+
+--------------------------------------------------------------------------------
+2. THE SCORING FORMULA (MOST IMPORTANT — memorise this)
+--------------------------------------------------------------------------------
+    overall = 0.3*keyword + 0.3*semantic + 0.4*skill
+
+    keyword  = cosine similarity of TF-IDF vectors        (exact word overlap)
+    semantic = cosine similarity of spaCy word vectors    (meaning/synonyms)
+    skill    = (# required skills the candidate has) / (# required skills)
+
+  * Skill has the HIGHEST weight (0.4) because it's a skills-first system.
+  * Weights are RENORMALISED if a component is unavailable (e.g. no word
+    vectors) so they always sum to 1.
+  * Weights are adjustable in the UI sidebar.
+
+--------------------------------------------------------------------------------
+3. THE PIPELINE (6 stages — name them in order)
+--------------------------------------------------------------------------------
+  Raw text -> [1] preprocess  (clean -> tokenize -> lemmatize -> drop stopwords)
+           -> [2] extract     (skills via dictionary + word-boundary regex)
+           -> [3] embed       (TF-IDF matrix + spaCy word-vector matrix)
+           -> [4-5] scorer    (compute 3 scores, combine with weights)
+           -> [6] ranker      (sort desc, rank 1,2,3..., write explanation)
+
+--------------------------------------------------------------------------------
+4. KEY DEFINITIONS (be ready to give these in your own words)
+--------------------------------------------------------------------------------
+  * Tokenization     : split text into tokens (words).
+  * Lemmatization    : reduce words to base form (running -> run).
+  * Stop words       : common words (the, and, is) removed as noise.
+  * TF-IDF           : weights rare-but-meaningful words up, common words down.
+  * Cosine similarity: cos of angle between two vectors (0..1); direction
+                       matters, length doesn't. Same doc = 1.0.
+  * Word vectors     : pretrained model maps words to vectors so similar words
+                       are close ("developer" ~ "programmer").
+  * n-grams          : sequences of n tokens; (1,2) = words + word-pairs so
+                       "machine learning" is kept as a phrase.
+  * NDCG             : rewards relevant items appearing HIGHER in the ranking.
+  * Precision        : of what we returned, how much was relevant.
+  * Recall           : of all relevant items, how much did we return.
+  * F1               : harmonic mean of precision and recall.
+  * MRR              : 1 / position of the FIRST relevant result.
+
+--------------------------------------------------------------------------------
+5. WHY BOTH TF-IDF AND WORD VECTORS? (likely question)
+--------------------------------------------------------------------------------
+  * TF-IDF is precise about exact words ("Python" matches "Python").
+  * Word vectors catch meaning & paraphrase: JD says "machine learning",
+    resume says "deep learning" -> still matched (proven by a test).
+  * Together: not too strict, not too loose.
+
+--------------------------------------------------------------------------------
+6. SKILL EXTRACTION — the false-positive trick (good question answer)
+--------------------------------------------------------------------------------
+  * Uses a dictionary: canonical skill + aliases, e.g.
+        "Machine Learning" -> ["machine learning", "ml", "deep learning"]
+  * Word-boundary regex (?<![a-z0-9+#])alias(?![a-z0-9+#]) means:
+        "ml" NOT inside "html",  "c" NOT inside "c#" or "c++",
+        no prefix matches ("mlmodel" does NOT trigger "ml").
+  * Case-insensitive: python / Python / PYTHON -> canonical "Python".
+  * 78 canonical skills in data/processed/skills.json.
+  * Limitation (be honest): only finds skills that are IN the dictionary.
+
+--------------------------------------------------------------------------------
+7. EXPLAINABILITY (why it's not a black box)
+--------------------------------------------------------------------------------
+  Every result stores its 3 component scores + matched/missing skills.
+  Explanation shown per candidate, e.g.:
+    "Matched skills: python, sql. Missing required skills: docker.
+     Scores - keyword 0.85, semantic 0.60, skill 0.67."
+  Users can also EDIT auto-detected skills before matching.
+
+--------------------------------------------------------------------------------
+8. PERFORMANCE (memorise the numbers roughly)
+--------------------------------------------------------------------------------
+  * spaCy NLP on 175 resumes was ~27s per match -> too slow.
+  * FIX: memoization (@lru_cache) on preprocess_joined() and doc_vector().
+  * Result: FIRST match slow (~30-50s, does the heavy NLP once);
+    later matches ~1s (vectors reused).
+  * get_nlp() also caches the loaded model (loading is expensive).
+
+--------------------------------------------------------------------------------
+9. VERIFIED RESULTS (quote these)
+--------------------------------------------------------------------------------
+  Tests: 36/36 passed.
+  Sample labelled set (k=5): P@5 0.85 | R@5 0.93 | NDCG@5 0.998 | Shortlist-F1 0.89 | Top-1 8/8
+  Real resumes (k=5, category proxy): P@5 0.60 | NDCG@5 0.85 | MRR 0.76 | Top-1 5/8
+  UI: both flows verified end-to-end.
+
+  HONESTY POINT: sample numbers are high (clean hand-labelled data);
+  real numbers are lower (category-proxy labels, noisy resumes, small pool).
+
+--------------------------------------------------------------------------------
+10. DATA (know the sources)
+--------------------------------------------------------------------------------
+  * Sample jobs/resumes : hand-written (8 jobs, 12 resumes incl. chef/accountant
+                          as deliberately-irrelevant test cases).
+  * Real resumes        : 175 from the Kaggle "Resume Dataset" mirror
+                          (Hugging Face: Sachinkelenjaguri/Resume_dataset),
+                          7 per category, 25 categories. Downloaded via
+                          scripts/download_real_data.py (no auth needed).
+  * Ground truth        : data/processed/ground_truth.csv, labels 0/1/2.
+  * Skills dictionary   : 78 canonical skills in skills.json.
+
+--------------------------------------------------------------------------------
+11. FILES MAP (quick reference)
+--------------------------------------------------------------------------------
+  src/config.py        paths, weights, TOP_K=10, spaCy model name
+  src/preprocess.py    clean_text, tokenize, preprocess, preprocess_joined, get_nlp
+  src/extract.py       extract_skills, load_dictionary, normalize_skill
+  src/embed.py         vectorize, cosine_tfidf, doc_vector, doc_vectors_spacy, cosine_dense
+  src/models.py        Job, Candidate, MatchResult (dataclasses)
+  src/input_loader.py  read .txt/.pdf/.docx; load_jobs, load_resumes
+  src/scorer.py        match_job (main), skill_coverage, renormalize
+  src/ranker.py        rank, build_explanation, percentile_rank
+  src/metrics.py       precision_at_k, recall_at_k, ndcg_at_k, mrr, shortlist_f1
+  app.py               Streamlit UI (2 flows)
+  scripts/evaluate.py      -> sample-data eval
+  scripts/evaluate_real.py -> real-resume eval (category proxy)
+  scripts/download_real_data.py -> re-fetch the real dataset
+
+--------------------------------------------------------------------------------
+12. LIMITATIONS + FUTURE WORK (critical thinking = exam marks)
+--------------------------------------------------------------------------------
+  * Skills only found if in the dictionary            (fix: NER model).
+  * Averaged word vectors ignore word ORDER          (fix: sentence-transformers).
+  * Real eval uses category proxy, not human labels  (fix: human labelling).
+  * Future: FastAPI REST layer, bigger labelled datasets, experience matching.
+
+--------------------------------------------------------------------------------
+13. HOW TO RUN (commands)
+--------------------------------------------------------------------------------
+  App   : .\venv\Scripts\python.exe -m streamlit run app.py  -> localhost:8501
+  Tests : .\venv\Scripts\python.exe -m pytest tests/ -q
+  Sample eval : .\venv\Scripts\python.exe scripts/evaluate.py
+  Real eval   : .\venv\Scripts\python.exe scripts/evaluate_real.py
+
+--------------------------------------------------------------------------------
+14. TOP 10 LIKELY EXAM QUESTIONS + SHORT ANSWERS
+--------------------------------------------------------------------------------
+Q1. How do you rank candidates?
+    -> Hybrid score: 0.3 TF-IDF cosine + 0.3 word-vector cosine + 0.4 skill coverage.
+
+Q2. Why not just keyword matching?
+    -> Exact words miss synonyms/paraphrase; semantic vectors catch meaning.
+
+Q3. Why is skill weight the highest?
+    -> It's a skills-first system; skills are the most reliable signal.
+
+Q4. How do you detect skills?
+    -> Dictionary of canonical skills + aliases, matched case-insensitively
+       with word boundaries so "ml" isn't found inside "html".
+
+Q5. What are TF-IDF and cosine similarity?
+    -> TF-IDF weights rare meaningful words; cosine similarity measures
+       vector direction similarity (0..1).
+
+Q6. How do you evaluate the system?
+    -> P@k, R@k, NDCG@k, MRR, shortlist-F1 against hand-labelled ground truth;
+       plus a category-proxy check on real resumes.
+
+Q7. What are your results?
+    -> 36/36 tests; P@5 0.85, NDCG@5 0.998 on sample; P@5 0.60 on real (proxy).
+
+Q8. Any performance issues? How did you solve them?
+    -> spaCy on 175 resumes ~27s/match. Fixed with memoization (lru_cache);
+       first match slow, rest ~1s.
+
+Q9. Is your system a black box?
+    -> No: each score decomposes into keyword + semantic + skill, and every
+       result shows matched/missing skills and a plain-English explanation.
+
+Q10. Does it use an API / external AI?
+    -> No. Fully local. spaCy + TF-IDF + local data. No API keys, no internet.
+
+================================================================================
+End of cheat sheet. You know this. Answer slowly, explain the WHY.
+================================================================================

@@ -1,0 +1,18 @@
+Job Title: Machine Learning Engineer
+Company: DeepMindics
+
+We are hiring a Machine Learning Engineer to productionise ML systems.
+
+Responsibilities:
+- Design and train deep learning models
+- Deploy models to cloud infrastructure
+- Optimise model performance and latency
+- Build data pipelines for training data
+
+Requirements:
+- Strong programming in Python
+- Experience with TensorFlow, PyTorch or Keras
+- Solid understanding of deep learning, neural networks and NLP
+- Experience with Docker, Kubernetes and AWS
+- Knowledge of computer vision is a plus
+- Familiarity with Apache Spark or big data tools is nice to have

@@ -1,0 +1,18 @@
+Job Title: Software Engineer (Java)
+Company: EnterpriseSoft
+
+We are looking for a Java Software Engineer to build enterprise applications.
+
+Responsibilities:
+- Develop backend services using Java and Spring
+- Write unit tests and ensure code quality
+- Work with relational databases
+- Collaborate with cross-functional teams
+
+Requirements:
+- Strong experience with Java and Spring Boot
+- Knowledge of Hibernate and SQL
+- Experience with Maven or Gradle
+- Understanding of REST APIs and microservices
+- Experience with Git and CI/CD
+- Familiarity with Docker is a plus

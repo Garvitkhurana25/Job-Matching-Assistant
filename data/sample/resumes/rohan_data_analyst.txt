@@ -1,0 +1,12 @@
+Rohan Gupta — Data Analyst
+
+Summary: Data analyst turning raw data into reports and dashboards.
+
+Experience:
+- Cleaned and analysed business data with SQL and Python
+- Built Power BI dashboards for sales teams
+- Ran statistical tests and regression analysis
+
+Skills: SQL, Python, Pandas, Data Analysis, Statistics, Regression, Data Visualization, Power BI
+
+Education: MBA, B.Com
